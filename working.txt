@@ -1,0 +1,70 @@
+1. Claude Desktop → GET /.well-known/oauth-authorization-server
+   ← Returns OAuth metadata
+
+2. Claude Desktop → POST /register
+   ← Returns client_id
+
+3. Claude Desktop → GET /oauth/authorize?code_challenge=xxx&state=yyy
+   ← Redirects to Google OAuth
+
+4. User → Google Login & Consent
+   ← Google redirects to /google/callback?code=zzz&state=yyy
+
+5. Server exchanges Google code → Google tokens
+   Server saves Google tokens to DB
+   Server generates MCP auth code
+   ← Redirects to Claude with ?code=auth_code&state=yyy
+
+6. Claude Desktop → POST /oauth/token (code + code_verifier)
+   ← Returns JWT access_token
+
+7. Claude Desktop → POST /mcp (with Authorization: Bearer <JWT>)
+   ← MCP tools execute Google Calendar API calls
+
+
+════════════════════════════════════════════════════════════
+🚀 Calendar MCP Server Starting
+   Base URL: https://your-server.ngrok-free.dev
+   MCP Endpoint: https://your-server.ngrok-free.dev/mcp
+   OAuth Discovery: https://your-server.ngrok-free.dev/.well-known/oauth-authorization-server
+════════════════════════════════════════════════════════════
+
+09:15:32 | INFO     | 🔍 [DISCOVERY] Claude requested OAuth server metadata
+09:15:33 | INFO     | 📝 [REGISTER] Claude registering as OAuth client
+09:15:34 | INFO     | 🔐 [AUTHORIZE] Step 3: Received MCP authorization request
+09:15:34 | INFO     |    ├─ Client ID: claude-client
+09:15:34 | INFO     |    ├─ Claude State: abc123xyz
+09:15:34 | INFO     |    💾 Stored in pending_auth[aB3x9K...] = {...}
+09:15:34 | INFO     |    ↪ Redirecting to Google OAuth...
+
+[user logs in with Google...]
+
+09:15:45 | INFO     | 🔙 [CALLBACK] Step 5: Google redirected back with auth code
+09:15:45 | INFO     |    ✓ Found pending_auth entry for state aB3x9K...
+09:15:45 | INFO     |    🔄 Exchanging Google auth code for tokens...
+09:15:46 | INFO     |    ✓ Google tokens received
+09:15:46 | INFO     |    👤 User authenticated: alice@gmail.com
+09:15:46 | INFO     |    💾 Saving Google tokens to database...
+09:15:46 | INFO     |    🎫 Generated MCP auth code: xyz789...
+09:15:46 | INFO     |    ↪ Redirecting back to Claude
+
+09:15:47 | INFO     | 🎟️  [TOKEN] Step 6: Token exchange request
+09:15:47 | INFO     |    ✓ Found auth code in database
+09:15:47 | INFO     |    🔐 Verifying PKCE challenge...
+09:15:47 | INFO     |    ✓ PKCE verification passed
+09:15:47 | INFO     |    🎫 Generated JWT access token
+09:15:47 | INFO     |    ✓ Token exchange complete - Claude now has JWT for /mcp
+
+[When Claude uses a tool...]
+
+09:16:15 | INFO     | 🔒 [MIDDLEWARE] Step 7: MCP request received - validating JWT
+09:16:15 | INFO     |    ├─ Token received: eyJhbGciOiJIUzI1NiIs...
+09:16:15 | INFO     |    ✓ JWT validated successfully
+09:16:15 | INFO     |    ├─ User ID: 1234567890123456789...
+09:16:15 | INFO     |    💉 Injected x-user-id header for MCP tool
+09:16:15 | INFO     | 📅 [TOOL] list_calendar_events called (max_results=10)
+09:16:15 | INFO     |    🔍 [TOOL] Looking up Google token for user: 1234567890...
+09:16:15 | INFO     |    ✓ Found Google access token: ya29.a0...
+09:16:15 | INFO     |    👤 User Email: alice@gmail.com
+09:16:15 | INFO     |    🌐 Calling Google Calendar API...
+09:16:16 | INFO     |    ✓ Retrieved 5 events from Google Calendar
